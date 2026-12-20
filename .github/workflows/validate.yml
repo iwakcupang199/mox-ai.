@@ -1,0 +1,50 @@
+name: MOX AI smoke checks
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check inline JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline script found');
+          scripts.forEach((match, i) => fs.writeFileSync('/tmp/mox-script-' + i + '.js', match[1]));
+          console.log('Extracted', scripts.length, 'inline script(s)');
+          NODE
+          for file in /tmp/mox-script-*.js; do node --check "$file"; done
+      - name: Check TikTok Manager feature hooks
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const required = [
+            "1. Analisis performa akun",
+            "2. Riset peluang FYP",
+            "3. Strategi pertumbuhan followers",
+            "4. Produksi konten",
+            "5. Strategi monetisasi",
+            "function ttCalcPerf()",
+            "function ttScoreFyp()",
+            "function ttGrowth()",
+            "function ttProduce()",
+            "function ttMoney()"
+          ];
+          const missing = required.filter(x => !html.includes(x));
+          if (missing.length) throw new Error('Missing features: ' + missing.join(', '));
+          console.log('All five TikTok modules and handlers are present.');
+          NODE
