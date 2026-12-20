@@ -1,31 +1,47 @@
 # MOX AI API
 
-Backend API pusat untuk proyek pribadi MOX AI. Starter ini bisa dijalankan sebagai Cloudflare Worker.
+Backend gateway untuk proyek pribadi MOX AI. Starter ini berjalan sebagai Cloudflare Worker dan meneruskan chat ke provider yang kompatibel dengan OpenAI API.
+
+## Provider Groq (konfigurasi yang disiapkan)
+
+Gunakan nilai berikut pada **Cloudflare Worker → Settings → Variables and Secrets**:
+
+| Name | Value | Jenis |
+|---|---|---|
+| AI_API_URL | https://api.groq.com/openai/v1/chat/completions | Variable |
+| AI_API_KEY | API key Groq yang BARU | **Secret** |
+| AI_MODEL | openai/gpt-oss-120b | Variable |
+
+Jangan memasukkan API key ke GitHub, file frontend, atau chat. Key yang pernah ditempel di chat harus di-revoke dan diganti.
 
 ## Endpoint
-- GET /health — status API dan apakah koneksi AI sudah dikonfigurasi.
+- GET /health — status API dan apakah konfigurasi AI tersedia.
+- POST /v1/ai/chat — body JSON: {"message":"Halo"}; meneruskan pesan ke model yang dikonfigurasi.
 - POST /v1/tools/calculate — body JSON: {"a":12,"b":5,"op":"*"}.
-- POST /v1/text/outline — body JSON: {"topic":"Ekonomi Islam","brief":"..."}.
-- POST /v1/tiktok/metrics — body JSON: {"views":1000,"likes":80,"comments":5,"shares":10}. Menghasilkan engagement rate dari input manual.
-- POST /v1/ai/chat — body JSON: {"message":"Halo"}. Memerlukan penyedia AI kompatibel OpenAI.
+- POST /v1/text/outline — body JSON: {"topic":"Ekonomi Islam","brief":"..."}; template sederhana, bukan generatif.
+- POST /v1/tiktok/metrics — body JSON: {"views":1000,"likes":80,"comments":5,"shares":10}; hitung dari input manual, bukan data TikTok otomatis.
 
-## Deploy
-1. Buat akun Cloudflare, buka Workers & Pages, lalu buat Worker bernama mox-ai-api.
-2. Salin isi worker.js ke editor Worker dan deploy.
-3. Untuk mengaktifkan route AI, buka Settings → Variables and Secrets:
-   - AI_API_URL: URL endpoint chat-completions penyedia AI.
-   - AI_API_KEY: simpan sebagai Secret, bukan variable biasa.
-   - AI_MODEL: nama model yang didukung.
-4. Tes GET /health pada URL Worker.
+## Deploy dan pengujian
+1. Buat Worker bernama mox-ai-api di Cloudflare Workers & Pages.
+2. Deploy isi file worker.js.
+3. Tambahkan tiga pengaturan Groq di atas; simpan AI_API_KEY sebagai Secret.
+4. Buka URL Worker + /health. Hasil yang diharapkan: "ok": true dan "aiConfigured": true.
+5. Kirim POST /v1/ai/chat dengan body {"message":"Balas persis: MOX AI AKTIF"}. Respons sukses harus berisi "ok": true dan jawaban model.
+
+Contoh pengujian dari terminal (ganti URL Worker milikmu):
+```bash
+curl -s https://URL-WORKER-KAMU/health
+
+curl -s https://URL-WORKER-KAMU/v1/ai/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message":"Balas persis: MOX AI AKTIF"}'
+```
 
 ## Keamanan dan batasan
-- Jangan pernah menaruh API key di index.html atau GitHub.
-- Starter ini belum memiliki autentikasi, rate limiting, atau pembatasan pemakaian; jangan buka untuk publik/produksi sebelum proteksi ditambahkan.
-- CORS * bukan autentikasi.
-- Route TikTok hanya menghitung data yang dimasukkan manual; bukan integrasi resmi TikTok.
-- Route outline memakai template sederhana; bukan AI generatif.
-- MOX API ini belum menjadi model AI sendiri. Route AI meneruskan permintaan ke penyedia model yang dikonfigurasi.
-- Paket gratis Cloudflare dan penyedia AI dapat memiliki batas penggunaan atau biaya.
+- API key provider hanya disimpan sebagai Worker Secret. Jangan pernah commit secret.
+- Worker starter ini belum memiliki autentikasi pengguna atau rate limiting. Jangan publikasikan endpoint chat tanpa menambahkan proteksi dan batas pemakaian; CORS bukan autentikasi.
+- Route TikTok masih memakai input manual; belum terhubung ke API resmi TikTok.
+- Route outline masih template; bukan AI generatif.
+- MOX AI menggunakan model Groq sebagai provider; ini bukan model AI yang dilatih sendiri.
+- Kuota, batas rate, dan ketersediaan model mengikuti kebijakan Groq.
 
-## Pengembangan berikutnya
-Tambahkan autentikasi, rate limiting, validasi skema yang lebih ketat, logging tanpa menyimpan data sensitif, lalu hubungkan frontend MOX AI ke endpoint ini.
