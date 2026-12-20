@@ -1,26 +1,21 @@
 # MOX AI — Personal Workspace
 
-Fondasi website statis untuk workspace AI pribadi.
+Fondasi website statis untuk workspace AI pribadi, dengan backend gateway terpisah.
 
 ## Modul
 - Dashboard navigasi responsif
-- AI Chat, Writer, Coding (kerangka lokal; belum terhubung ke model)
-- Media Studio (brief produksi; bukan editor/render engine)
-- Data Analyst (kerangka analisis)
-- TikTok Manager untuk akun target @zzzznand0 (input manual; belum ada analytics API)
+- AI Chat dan endpoint AI generatif melalui backend (aktif setelah Worker + secret provider dikonfigurasi)
+- Writer, Coding, dan Data Analyst: sebagian masih berupa kerangka/alat lokal dan belum semuanya memakai model
+- Media Studio: brief produksi, bukan editor/render engine
+- TikTok Manager untuk akun target @zzzznand0; kalkulasi dan strategi saat ini masih berbasis input/manual, bukan analytics TikTok otomatis
 - Tools kalkulator dasar
 - Settings untuk preferensi lokal
 
+## Backend AI
+Panduan Groq + Cloudflare Worker ada di [api/README.md](api/README.md). API key harus disimpan sebagai Worker Secret, bukan di frontend atau repository.
+
 ## Menjalankan
-Buka `index.html` di browser atau aktifkan GitHub Pages dari Settings → Pages → Deploy from a branch → main → /(root).
+Buka index.html di browser atau aktifkan GitHub Pages dari Settings → Pages → Deploy from a branch → main → /(root). Untuk chat AI sungguhan, deploy backend Worker dan konfigurasi secret provider terlebih dahulu.
 
-## Batasan dan keamanan
-Versi ini belum memiliki backend, autentikasi, penyimpanan cloud, AI generatif, analytics TikTok otomatis, generator gambar, atau editor/render video. Untuk AI sungguhan, buat backend yang menyimpan API key sebagai environment secret; jangan pernah commit API key ke repository atau frontend.
-
-## Roadmap
-1. Backend AI gateway + secret management.
-2. Riwayat chat dan workspace persistence.
-3. Writer/Coding/Data tools dengan model AI.
-4. Media pipeline untuk image/video dengan layanan yang sesuai.
-5. Integrasi analytics TikTok resmi/partner yang memiliki izin.
-6. Testing, aksesibilitas, dan deployment hardening.
+## Batasan
+GitHub Pages hanya menyajikan website statis. Ia tidak menjalankan backend atau menyimpan secret. Integrasi TikTok resmi, generator gambar, dan editor/render video belum tersedia. Worker awal belum memiliki autentikasi atau rate limiting; tambahkan proteksi sebelum endpoint dibuka untuk publik.
