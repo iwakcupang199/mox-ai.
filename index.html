@@ -48,18 +48,23 @@ async function calc(op){let a=Number(document.getElementById('a').value),b=Numbe
 function cleanApiBase(value){let v=(value||'').trim();while(v.endsWith('/'))v=v.slice(0,-1);return v}
 async function updateApiStatus(){
  const el=document.getElementById('apiStatus');if(!el)return;
- const base=cleanApiBase(localStorage.getItem('mox-api-url'));
+ let base='';
+ try{base=cleanApiBase(localStorage.getItem('mox-api-url'));}catch(e){}
  if(!base){el.innerHTML='<i></i> API belum diatur';return;}
- el.innerHTML='<i></i> Memeriksa koneksi AI…';
- const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),7000);
+ el.innerHTML='<i></i> Menghubungi server…';
  try{
-  const r=await fetch(base+'/health',{cache:'no-store',signal:controller.signal});
-  if(!r.ok)throw new Error('HTTP '+r.status);
-  const d=await r.json();if(!d.ok)throw new Error('Respons Worker tidak valid');
-  el.innerHTML=d.aiConfigured?'<i style="background:#62d8a0"></i> API aktif · AI siap':'<i style="background:#e5b85c"></i> API aktif · AI belum dikonfigurasi';
- }catch(e){
-  el.innerHTML=e.name==='AbortError'?'<i style="background:#e56b6b"></i> Pemeriksaan timeout · coba Tes koneksi':'<i style="background:#e56b6b"></i> API tidak terjangkau · cek URL';
- }finally{clearTimeout(timer);}
+  const response=await Promise.race([
+   fetch(base+'/health?check='+Date.now(),{cache:'no-store'}),
+   new Promise((_,reject)=>setTimeout(()=>reject(new Error('TIMEOUT')),5000))
+  ]);
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();
+  if(!data.ok)throw new Error('Respons server tidak valid');
+  el.innerHTML=data.aiConfigured?'<i style="background:#62d8a0"></i> API aktif · AI siap':'<i style="background:#e5b85c"></i> Server aktif · AI belum dikonfigurasi';
+ }catch(error){
+  const message=error.message==='TIMEOUT'?'Server tidak merespons dalam 5 detik':'Gagal menghubungi server';
+  el.innerHTML='<i style="background:#e56b6b"></i> '+message+' · buka Pengaturan untuk tes ulang';
+ }
 }
 function saveApi(){
  const v=cleanApiBase(document.getElementById('apiurl').value);
