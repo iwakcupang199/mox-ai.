@@ -70,7 +70,7 @@ console.log('PASS browser: Settings reads saved URL and health test result');
 await page.locator('[data-page="tools"]').click();
 await page.locator('#a').fill('12');
 await page.locator('#b').fill('5');
-await page.locator('button[onclick="calc(\\'+\\')"]').click();
+await page.getByRole('button',{name:'Jumlahkan'}).click();
 await page.locator('#result').getByText('17').waitFor({timeout:5000});
 console.log('PASS browser: calculator button returns the expected result');
 
