@@ -45,26 +45,23 @@ function ttMoney(){let f=ttNum('ttfollowersm'),v=ttNum('ttavgviews'),a=ttVal('tt
 async function localReply(){let p=document.getElementById('prompt')?.value||'';let kind=document.getElementById('kind')?.value||'umum';let result=document.getElementById('result');if(!p.trim()){result.textContent='Isi bahan atau pertanyaan dulu.';return}let base=localStorage.getItem('mox-api-url')||'';if(base){result.textContent='Menghubungi MOX API...';try{let path=document.getElementById('worktag').textContent==='AI CHAT'?'v1/ai/chat':'v1/text/outline';let payload=path==='v1/ai/chat'?{message:p}:{topic:kind,brief:p};let r=await fetch(base.replace(/\/$/,'')+'/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});let data=await r.json();if(!r.ok)throw new Error(data.error||'HTTP '+r.status);result.textContent=data.answer||((data.outline||[]).join('\n'))||JSON.stringify(data,null,2);return}catch(e){result.textContent='Koneksi API gagal: '+e.message+'\nPastikan URL Worker benar dan sudah deploy.';return}}result.textContent='API belum dikonfigurasi.\\n\\nInput: '+p+'\n\nBuka Pengaturan → Koneksi MOX API, lalu masukkan URL Worker setelah deploy.'}
 async function calc(op){let a=Number(document.getElementById('a').value),b=Number(document.getElementById('b').value),r;let base=localStorage.getItem('mox-api-url')||'';if(base){try{let res=await fetch(base.replace(/\/$/,'')+'/v1/tools/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,b,op})});let d=await res.json();if(!res.ok)throw new Error(d.error||'HTTP '+res.status);r=d.value}catch(e){document.getElementById('result').textContent='API error: '+e.message;return}}else r=op==='+'?a+b:op==='-'?a-b:op==='*'?a*b:b===0?'Tidak bisa membagi dengan nol':a/b;document.getElementById('result').textContent='Hasil: '+r+(base?' (dari MOX API)':' (mode lokal)')}
 
-function cleanApiBase(value){let v=(value||'').trim();while(v.endsWith('/'))v=v.slice(0,-1);return v}
+function cleanApiBase(value){let v=String(value||'').trim();while(v.endsWith('/'))v=v.slice(0,-1);return v}
 async function updateApiStatus(){
  const el=document.getElementById('apiStatus');if(!el)return;
- let base='';
- try{base=cleanApiBase(localStorage.getItem('mox-api-url'));}catch(e){}
- if(!base){el.innerHTML='<i></i> API belum diatur';return;}
+ const base=cleanApiBase(localStorage.getItem('mox-api-url'));
+ if(!base){el.innerHTML='<i></i> API belum diatur';return}
  el.innerHTML='<i></i> Menghubungi server…';
+ let timer;
  try{
-  const response=await Promise.race([
-   fetch(base+'/health?check='+Date.now(),{cache:'no-store'}),
-   new Promise((_,reject)=>setTimeout(()=>reject(new Error('TIMEOUT')),5000))
-  ]);
+  const response=await Promise.race([fetch(base+'/health?check='+Date.now(),{cache:'no-store'}),new Promise((resolve,reject)=>{timer=setTimeout(()=>reject(new Error('TIMEOUT')),5000)})]);
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();
   if(!data.ok)throw new Error('Respons server tidak valid');
   el.innerHTML=data.aiConfigured?'<i style="background:#62d8a0"></i> API aktif · AI siap':'<i style="background:#e5b85c"></i> Server aktif · AI belum dikonfigurasi';
  }catch(error){
-  const message=error.message==='TIMEOUT'?'Server tidak merespons dalam 5 detik':'Gagal menghubungi server';
-  el.innerHTML='<i style="background:#e56b6b"></i> '+message+' · buka Pengaturan untuk tes ulang';
- }
+  const msg=error.message==='TIMEOUT'?'Server tidak merespons':'Koneksi gagal';
+  el.innerHTML='<i style="background:#e56b6b"></i> '+msg+' · buka Pengaturan';
+ }finally{if(timer)clearTimeout(timer)}
 }
 function saveApi(){
  const v=cleanApiBase(document.getElementById('apiurl').value);
@@ -75,16 +72,18 @@ function saveApi(){
 async function testApi(){
  const v=cleanApiBase(document.getElementById('apiurl').value);
  const out=document.getElementById('result');if(!v){out.textContent='Masukkan URL Worker dulu.';return}
- out.textContent='Mengecek...';const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),7000);
+ out.textContent='Mengecek koneksi...';
+ let timer;
  try{
-  const r=await fetch(v+'/health',{cache:'no-store',signal:controller.signal});
-  if(!r.ok)throw new Error('HTTP '+r.status);
-  const d=await r.json();if(!d.ok)throw new Error('Respons Worker tidak valid');
+  const response=await Promise.race([fetch(v+'/health?check='+Date.now(),{cache:'no-store'}),new Promise((resolve,reject)=>{timer=setTimeout(()=>reject(new Error('TIMEOUT')),5000)})]);
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();if(!data.ok)throw new Error('Respons server tidak valid');
   localStorage.setItem('mox-api-url',v);
-  out.textContent='API terhubung ✓\nService: '+d.service+'\nVersi: '+d.version+'\nAI configured: '+(d.aiConfigured?'Ya':'Belum');
+  out.textContent=['API terhubung ✓','Service: '+data.service,'Versi: '+data.version,'AI configured: '+(data.aiConfigured?'Ya':'Belum')].join(String.fromCharCode(10));
   updateApiStatus();
- }catch(e){out.textContent=e.name==='AbortError'?'Pemeriksaan timeout setelah 7 detik. Coba lagi.':'Belum terhubung: '+e.message+'\nPastikan URL Worker benar.'}
- finally{clearTimeout(timer)}
-}function copyOut(){let s=document.getElementById('result')?.textContent||'';navigator.clipboard?.writeText(s)}
+ }catch(error){out.textContent=error.message==='TIMEOUT'?'Timeout: server tidak merespons dalam 5 detik.':'Koneksi gagal: '+error.message}
+ finally{if(timer)clearTimeout(timer)}
+}
+function copyOut(){let s=document.getElementById('result')?.textContent||'';navigator.clipboard?.writeText(s)}
 updateApiStatus();
 </script></body></html>
