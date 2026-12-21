@@ -14,12 +14,8 @@ const server = createServer((req,res) => {
 await new Promise(resolve => server.listen(4173, '127.0.0.1', resolve));
 
 const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
-const page = await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
-const errors=[];
-page.on('pageerror',error=>errors.push(error.message));
-page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())});
-
-await page.route('**/api-mock/**', async route => {
+const apiUrl='https://mox-ai-api.zhxnando.workers.dev';
+const apiMock=async route => {
   const url=route.request().url();
   if(url.includes('/health')) {
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,service:'MOX AI API',version:'0.1.0',aiConfigured:true})});
@@ -34,18 +30,24 @@ await page.route('**/api-mock/**', async route => {
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,value})});
   }
   return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({ok:false,error:'mock route not found'})});
-});
+};
 
-await page.addInitScript(() => {
-  localStorage.setItem('mox-api-url', location.origin+'/api-mock');
+const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
+const errors=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())});
+await page.route(apiUrl+'/**',apiMock);
+await page.addInitScript(url => {
+  localStorage.setItem('mox-api-url',url);
   localStorage.setItem('mox-api-verified','true');
-});
+},apiUrl);
+
 await page.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
 await page.screenshot({path:'artifacts/01-dashboard-mobile.png',fullPage:true});
 if(!(await page.locator('#apiStatus').innerText()).includes('API aktif'))throw new Error('Dashboard API status is not active');
 console.log('PASS browser: dashboard loads and connected status appears');
 
-for(const [route,text] of [
+for(const [route,prompt] of [
   ['chat','Hello from chat'],
   ['writer','Write a short caption'],
   ['coding','Review this JavaScript function'],
@@ -53,18 +55,19 @@ for(const [route,text] of [
   ['data','Analyze these three monthly revenue values: 10, 12, 15']
 ]) {
   await page.locator('[data-page="'+route+'"]').click();
-  await page.locator('#prompt').fill(text);
+  await page.locator('#prompt').fill(prompt);
   await page.locator('button[onclick="localReply()"]').click();
   await page.locator('#result').getByText(/MOX AI BROWSER TEST OK/).waitFor({timeout:5000});
+  if(route==='chat') await page.screenshot({path:'artifacts/02-ai-chat-mobile.png',fullPage:true});
+  if(route==='data') await page.screenshot({path:'artifacts/03-data-analyst-mobile.png',fullPage:true});
 }
-await page.screenshot({path:'artifacts/02-ai-chat-mobile.png',fullPage:true});
 console.log('PASS browser: Chat, Writer, Coding, Media and Data forms submit and render AI responses');
 
 await page.locator('[data-page="settings"]').click();
 await page.locator('#apiurl').waitFor();
 await page.locator('button[onclick="testApi()"]').click();
 await page.locator('#result').getByText(/AI configured: Ya/).waitFor({timeout:5000});
-await page.screenshot({path:'artifacts/03-settings-mobile.png',fullPage:true});
+await page.screenshot({path:'artifacts/04-settings-mobile.png',fullPage:true});
 console.log('PASS browser: Settings reads saved URL and health test result');
 
 await page.locator('[data-page="tools"]').click();
@@ -103,11 +106,43 @@ await page.getByRole('button',{name:'Rencana monetisasi'}).click();
 await page.locator('#ttfollowersm').fill('1500');
 await page.getByRole('button',{name:'Buat peta monetisasi'}).click();
 await page.locator('#ttresult').getByText(/PETA MONETISASI/).waitFor({timeout:5000});
-await page.screenshot({path:'artifacts/04-tiktok-manager-mobile.png',fullPage:true});
+await page.evaluate(()=>window.scrollTo(0,0));
+await page.screenshot({path:'artifacts/05-tiktok-manager-mobile.png',fullPage:true});
 console.log('PASS browser: all five TikTok tools are interactive');
 
 if(errors.length)throw new Error('Browser console/page errors: '+errors.join(' | '));
 console.log('PASS browser: no JavaScript page errors or console errors');
+
+// Test the currently deployed public GitHub Pages site; API calls are mocked to avoid consuming model quota.
+const livePage=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
+const liveErrors=[];
+livePage.on('pageerror',error=>liveErrors.push(error.message));
+livePage.on('console',msg=>{if(msg.type()==='error')liveErrors.push(msg.text())});
+await livePage.route(apiUrl+'/**',apiMock);
+await livePage.addInitScript(url => {
+  localStorage.setItem('mox-api-url',url);
+  localStorage.setItem('mox-api-verified','true');
+},apiUrl);
+
+let liveResponse=null;
+let publishedReady=false;
+for(let attempt=0;attempt<12;attempt++){
+  liveResponse=await livePage.goto('https://iwakcupang199.github.io/mox-ai./?e2e='+Date.now(),{waitUntil:'domcontentloaded',timeout:45000});
+  if(liveResponse&&liveResponse.ok()){
+    await livePage.locator('#apiStatus').waitFor({timeout:10000});
+    if((await livePage.locator('#apiStatus').innerText()).includes('API aktif')){publishedReady=true;break;}
+  }
+  await livePage.waitForTimeout(5000);
+}
+if(!publishedReady)throw new Error('Published GitHub Pages site did not serve the updated connected-status build');
+await livePage.screenshot({path:'artifacts/06-live-published-home.png',fullPage:true});
+await livePage.locator('[data-page="chat"]').click();
+await livePage.locator('#prompt').fill('Check production hosted UI');
+await livePage.locator('button[onclick="localReply()"]').click();
+await livePage.locator('#result').getByText(/MOX AI BROWSER TEST OK/).waitFor({timeout:10000});
+await livePage.screenshot({path:'artifacts/07-live-published-chat.png',fullPage:true});
+if(liveErrors.length)throw new Error('Published page errors: '+liveErrors.join(' | '));
+console.log('PASS live published GitHub Pages: loaded and Chat UI handled a mocked Worker response');
 
 await browser.close();
 await new Promise(resolve=>server.close(resolve));
