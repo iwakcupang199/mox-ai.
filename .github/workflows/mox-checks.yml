@@ -1,0 +1,31 @@
+name: MOX AI checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  worker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker syntax
+        run: node --input-type=module --check < api/worker.js
+      - name: Run Worker smoke tests
+        run: node api/smoke-test.mjs
+      - name: Check frontend inline JavaScript syntax
+        run: |
+          node --input-type=module <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+          if (!scripts.length) throw new Error('No inline script found');
+          for (const [i, match] of scripts.entries()) {
+            new Function(match[1]);
+            console.log('Frontend script ' + (i + 1) + ': syntax PASS');
+          }
+          NODE
