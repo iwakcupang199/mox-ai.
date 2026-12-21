@@ -1,47 +1,51 @@
 # MOX AI API
 
-Backend gateway untuk proyek pribadi MOX AI. Starter ini berjalan sebagai Cloudflare Worker dan meneruskan chat ke provider yang kompatibel dengan OpenAI API.
+Backend Cloudflare Worker untuk AI Groq dan koneksi TikTok resmi.
 
-## Provider Groq (konfigurasi yang disiapkan)
+## Groq (sudah diuji sebelumnya)
+Cloudflare Worker → Settings → Variables and Secrets:
+- `AI_API_URL` = `https://api.groq.com/openai/v1/chat/completions`
+- `AI_API_KEY` = Groq API key (Secret)
+- `AI_MODEL` = `openai/gpt-oss-120b`
 
-Gunakan nilai berikut pada **Cloudflare Worker → Settings → Variables and Secrets**:
+## Integrasi TikTok OAuth + Display API
 
-| Name | Value | Jenis |
-|---|---|---|
-| AI_API_URL | https://api.groq.com/openai/v1/chat/completions | Variable |
-| AI_API_KEY | API key Groq yang BARU | **Secret** |
-| AI_MODEL | openai/gpt-oss-120b | Variable |
+### Syarat wajib dari TikTok
+1. Daftarkan aplikasi di [TikTok for Developers](https://developers.tiktok.com/).
+2. Tambahkan produk **Login Kit (Web)** dan **Display API**.
+3. Ajukan/aktifkan scope `user.info.basic`, `user.info.stats`, dan `video.list`. Scope statistik dan video memerlukan persetujuan TikTok.
+4. Daftarkan Redirect URI persis: `https://mox-ai-api.zhxnando.workers.dev/v1/tiktok/callback`.
+5. Tunggu review/approval TikTok. Kode MOX AI tidak bisa melewati proses persetujuan platform.
 
-Jangan memasukkan API key ke GitHub, file frontend, atau chat. Key yang pernah ditempel di chat harus di-revoke dan diganti.
+Dokumentasi resmi: [Login Kit Web](https://developers.tiktok.com/doc/login-kit-web/), [Display API](https://developers.tiktok.com/doc/display-api-get-started/), [Scopes](https://developers.tiktok.com/doc/tiktok-api-scopes/).
 
-## Endpoint
-- GET /health — status API dan apakah konfigurasi AI tersedia.
-- POST /v1/ai/chat — body JSON: {"message":"Halo"}; meneruskan pesan ke model yang dikonfigurasi.
-- POST /v1/tools/calculate — body JSON: {"a":12,"b":5,"op":"*"}.
-- POST /v1/text/outline — body JSON: {"topic":"Ekonomi Islam","brief":"..."}; template sederhana, bukan generatif.
-- POST /v1/tiktok/metrics — body JSON: {"views":1000,"likes":80,"comments":5,"shares":10}; hitung dari input manual, bukan data TikTok otomatis.
+### Cloudflare Worker configuration
+Buat KV namespace, misalnya `MOX_TIKTOK_KV`, lalu di Worker → Settings → Bindings tambahkan:
+- Type: **KV namespace**
+- Variable name: `TIKTOK_KV`
+- Namespace: `MOX_TIKTOK_KV`
 
-## Deploy dan pengujian
-1. Buat Worker bernama mox-ai-api di Cloudflare Workers & Pages.
-2. Deploy isi file worker.js.
-3. Tambahkan tiga pengaturan Groq di atas; simpan AI_API_KEY sebagai Secret.
-4. Buka URL Worker + /health. Hasil yang diharapkan: "ok": true dan "aiConfigured": true.
-5. Kirim POST /v1/ai/chat dengan body {"message":"Balas persis: MOX AI AKTIF"}. Respons sukses harus berisi "ok": true dan jawaban model.
+Tambahkan Variables/Secrets:
+- `TIKTOK_CLIENT_KEY` = Client key dari TikTok Developer (Variable)
+- `TIKTOK_CLIENT_SECRET` = Client secret dari TikTok Developer (**Secret**)
+- `TIKTOK_REDIRECT_URI` = `https://mox-ai-api.zhxnando.workers.dev/v1/tiktok/callback` (Variable)
 
-Contoh pengujian dari terminal (ganti URL Worker milikmu):
-```bash
-curl -s https://URL-WORKER-KAMU/health
+Jangan pernah memasukkan Client Secret atau access/refresh token ke GitHub, frontend, screenshot, atau chat. KV menyimpan token di sisi server.
 
-curl -s https://URL-WORKER-KAMU/v1/ai/chat \
-  -H "Content-Type: application/json" \
-  -d '{"message":"Balas persis: MOX AI AKTIF"}'
-```
+### Routes
+- `GET /health` — status konfigurasi AI dan TikTok.
+- `GET /v1/tiktok/connect` — mulai OAuth TikTok dengan state anti-CSRF.
+- `GET /v1/tiktok/callback` — tukar authorization code dan simpan token di KV.
+- `GET /v1/tiktok/status` — status koneksi dan profil.
+- `GET /v1/tiktok/analytics` — statistik profil + hingga 20 video publik terakhir yang diizinkan Display API.
+- `POST /v1/ai/chat` — chat AI Groq.
+- `POST /v1/tools/calculate` — kalkulator.
 
-## Keamanan dan batasan
-- API key provider hanya disimpan sebagai Worker Secret. Jangan pernah commit secret.
-- Worker starter ini belum memiliki autentikasi pengguna atau rate limiting. Jangan publikasikan endpoint chat tanpa menambahkan proteksi dan batas pemakaian; CORS bukan autentikasi.
-- Route TikTok masih memakai input manual; belum terhubung ke API resmi TikTok.
-- Route outline masih template; bukan AI generatif.
-- MOX AI menggunakan model Groq sebagai provider; ini bukan model AI yang dilatih sendiri.
-- Kuota, batas rate, dan ketersediaan model mengikuti kebijakan Groq.
+### Batasan dan keamanan penting
+- TikTok hanya mengirim data sesuai scope yang disetujui dan diberikan oleh pengguna. Tidak semua analytics TikTok Studio (misalnya retention/watch time, traffic source, monetization earnings, atau seluruh video) tersedia melalui Display API.
+- Endpoint analytics saat ini belum dilindungi autentikasi aplikasi tambahan. Sebelum penggunaan publik, batasi akses Worker dengan Cloudflare Access atau mekanisme autentikasi server-side. CORS bukan autentikasi.
+- Jangan membagikan URL endpoint analytics bila belum diproteksi.
+- TikTok dapat menolak scope atau aplikasi saat review; tidak ada cara teknis untuk menjamin approval.
+- AI dapat menganalisis data yang tersedia dan membantu ide/skrip/strategi, tetapi skor FYP bukan prediksi atau jaminan viral.
+- API key Groq dan TikTok Client Secret hanya disimpan sebagai Worker Secrets.
 
