@@ -27,6 +27,8 @@ jobs:
           console.log('Extracted', scripts.length, 'inline script(s)');
           NODE
           for file in /tmp/mox-script-*.js; do node --check "$file"; done
+      - name: Run frontend and Worker behavior tests
+        run: node tests/smoke.mjs
       - name: Check TikTok Manager feature hooks
         run: |
           node <<'NODE'
