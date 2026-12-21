@@ -118,7 +118,6 @@ const livePage=await browser.newPage({viewport:{width:390,height:844},deviceScal
 const liveErrors=[];
 livePage.on('pageerror',error=>liveErrors.push(error.message));
 livePage.on('console',msg=>{if(msg.type()==='error')liveErrors.push(msg.text())});
-await livePage.route(apiUrl+'/**',apiMock);
 await livePage.addInitScript(url => {
   localStorage.setItem('mox-api-url',url);
   localStorage.setItem('mox-api-verified','true');
@@ -137,12 +136,12 @@ for(let attempt=0;attempt<12;attempt++){
 if(!publishedReady)throw new Error('Published GitHub Pages site did not serve the updated connected-status build');
 await livePage.screenshot({path:'artifacts/06-live-published-home.png',fullPage:true});
 await livePage.locator('[data-page="chat"]').click();
-await livePage.locator('#prompt').fill('Check production hosted UI');
+await livePage.locator('#prompt').fill('Balas persis: MOX AI LIVE WEBSITE TEST BERHASIL.');
 await livePage.locator('button[onclick="localReply()"]').click();
-await livePage.locator('#result').getByText(/MOX AI BROWSER TEST OK/).waitFor({timeout:10000});
+await livePage.locator('#result').getByText(/MOX AI LIVE WEBSITE TEST BERHASIL/i).waitFor({timeout:45000});
 await livePage.screenshot({path:'artifacts/07-live-published-chat.png',fullPage:true});
 if(liveErrors.length)throw new Error('Published page errors: '+liveErrors.join(' | '));
-console.log('PASS live published GitHub Pages: loaded and Chat UI handled a mocked Worker response');
+console.log('PASS live published GitHub Pages: loaded and Chat UI called the real Cloudflare Worker and Groq model');
 
 await browser.close();
 await new Promise(resolve=>server.close(resolve));
