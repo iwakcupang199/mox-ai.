@@ -26,6 +26,7 @@ class FakeElement {
     this.value = '';
     this.textContent = '';
     this.dataset = {};
+    this.classList = { toggle() {} };
     this.children = [];
     this._innerHTML = '';
   }
